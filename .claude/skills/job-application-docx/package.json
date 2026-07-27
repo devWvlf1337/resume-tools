@@ -1,0 +1,9 @@
+{
+  "name": "job-application-docx-skill",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Scripts for the job-application-docx skill (Markdown -> docx conversion for resumes/cover letters).",
+  "dependencies": {
+    "docx": "^9.7.1"
+  }
+}

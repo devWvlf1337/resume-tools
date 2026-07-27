@@ -1,0 +1,8 @@
+# Real personal data — never publish this
+scaffold/private/
+
+# Generated job applications contain real name/contact/PII in plain text
+applications/
+
+# Node dependencies for the docx skill
+.claude/skills/job-application-docx/node_modules/
