@@ -1,0 +1,9 @@
+{
+  "name": "job-application-scaffold-skill",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Scripts for the job-application-scaffold skill (raw text extraction from .docx resumes).",
+  "dependencies": {
+    "mammoth": "^1.8.0"
+  }
+}

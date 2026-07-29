@@ -6,3 +6,6 @@ applications/
 
 # Node dependencies for the docx skill
 .claude/skills/job-application-docx/node_modules/
+
+# Node dependencies for the scaffold-import skill
+.claude/skills/job-application-scaffold/node_modules/
