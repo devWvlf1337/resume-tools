@@ -9,3 +9,6 @@ applications/
 
 # Node dependencies for the scaffold-import skill
 .claude/skills/job-application-scaffold/node_modules/
+
+# Test renders contain real PII
+test/

@@ -25,11 +25,11 @@ It never modifies your original resume file — that file is read-only input; on
 ### `job-application-tailor`
 Turns a job posting URL into a complete application package. Given a link, it:
 1. Fetches and reads the posting for role, company, and key requirements.
-2. Copies `scaffold/resume_base.md` into a new `applications/<name>/` folder and fills in the `{{placeholder}}` tokens with real values from `scaffold/private/`.
+2. Copies `scaffold/resume_base.md` into a new `applications/<mon_yyyy>/<DD>/<name>/` folder and fills in the `{{placeholder}}` tokens with real values from `scaffold/private/`.
 3. Rewrites just the Professional Summary to speak to the posting — everything else (Core Skills, Professional Experience, Education) is left untouched, so no experience is ever invented.
 4. Drafts a matching cover letter.
-5. Pauses for your review before doing anything further.
-6. On approval, converts both files to `.docx` via the `job-application-docx` skill.
+5. Converts both files to `.docx` right away via the `job-application-docx` skill, then hands all four files over for review.
+6. Keeps each `.md` and `.docx` pair in sync: changes you ask for go into both, and if you edit either file by hand, it updates the other to match.
 
 ### `job-application-docx`
 A Markdown → `.docx` formatter for resumes and cover letters. Converts one file or a whole batch, without changing any wording — only layout and typography. Used as the last step of `job-application-tailor`, but can also be run standalone on any resume/cover-letter-shaped Markdown.
@@ -52,4 +52,4 @@ A Markdown → `.docx` formatter for resumes and cover letters. Converts one fil
    - `scaffold/private/professional_experience.json` — object keyed by company, each with `{ position, company, location, start, end, description[] }`
    - `scaffold/private/education.json` — degree, school, location, dates
 4. **Double-check `.gitignore`** covers `scaffold/private/` and `applications/` before your first commit — both contain real PII by design.
-5. **Apply to a job.** Ask Claude Code to build an application for a job posting URL (e.g. "make me an application for this job: `<url>`"). This runs `job-application-tailor`, which walks through the workflow above and stops for your review before finalizing anything.
+5. **Apply to a job.** Ask Claude Code to build an application for a job posting URL (e.g. "make me an application for this job: `<url>`"). This runs `job-application-tailor`, which walks through the workflow above and hands you finished `.md` and `.docx` files to review.

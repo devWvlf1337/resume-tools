@@ -1,6 +1,6 @@
 ---
 name: job-application-tailor
-description: Turns a job posting URL into a complete, ready-to-review job application package — creates a new folder under applications/, copies the base resume from scaffold/, tailors just the Professional Summary to the posting, drafts a matching cover letter, pauses for review, and (on approval) converts both to .docx via the job-application-docx skill. Use whenever given a link to a job posting and asked to put together an application for it (e.g. "make me an application for this job: <url>", "tailor my resume for this posting", "build a cover letter for this role").
+description: Turns a job posting URL into a complete, ready-to-review job application package — creates a new folder under applications/, copies the base resume from scaffold/, tailors just the Professional Summary to the posting, drafts a matching cover letter, and converts both to .docx right away via the job-application-docx skill, keeping each .md and .docx pair in sync through later edits (including edits the user makes by hand to either file). Use whenever given a link to a job posting and asked to put together an application for it (e.g. "make me an application for this job: <url>", "tailor my resume for this posting", "build a cover letter for this role"), or when asked to change an existing application, or told one of its .md or .docx files was edited by hand.
 ---
 
 # Job Application Tailor
@@ -23,7 +23,7 @@ This skill expects to live at `<project-root>/.claude/skills/job-application-tai
       core_skills.json                 — "core_skills": [{ category, content }, …], rendered into {{core_skills}}
       professional_experience.json     — "professional_experience": { <company>: { position, company, location, start, end, description[] }, … }, rendered into {{professional_experience}}
       education.json                   — key → real value for {{degree}}, {{school}}, {{school_location}}, {{education_dates}}
-  applications/             — one subfolder per application, created by this skill
+  applications/             — one folder per application at applications/<mon_yyyy>/<DD>/<name>/ (e.g. dec_2026/02/pga), created by this skill
   .claude/skills/           — this skill and its sibling job-application-docx
 ```
 
@@ -39,7 +39,14 @@ All paths below are given relative to `<project-root>`. Since Claude Code's work
 
 1. **Fetch the posting.** Use WebFetch on the URL to pull out: company name, role title, location/remote status, key responsibilities, required qualifications, and anything distinctive about the team or mission (useful cover-letter color). If the page is JS-rendered and WebFetch returns little usable text, say so and ask the user to paste the job description instead of guessing at content.
 
-2. **Ask what to name the folder.** This is open-ended text (e.g. a company slug like `pga` or `carnival_cruises`), so just ask directly in conversation rather than presenting fixed choices. Create the folder at `applications/<name>/`. If the name collides with an existing folder under `applications/`, flag it and confirm before overwriting anything there.
+2. **Ask what to name the folder.** This is open-ended text (e.g. a company slug like `pga` or `carnival_cruises`), so just ask directly in conversation rather than presenting fixed choices. Create the folder at `applications/<mon_yyyy>/<DD>/<name>/` using today's date (lowercase three-letter month, zero-padded day — e.g. `applications/dec_2026/02/pga/`). If the name collides with an existing folder for that day, flag it and confirm before overwriting anything there. In the new folder, write `job.json` recording the posting:
+   ```json
+   {
+     "job_name": "<exact role title from the posting>",
+     "company": "<hiring company>",
+     "application_link": "<posting URL, tracking params like utm_* stripped; null if the user pasted the description instead of a link>"
+   }
+   ```
 
 3. **Locate the base resume.** Find the resume Markdown file in `scaffold/` — identify it by a filename ending in `_base.md`, or (if that's absent) the only resume-shaped `.md` file in that folder (has `##`-style section headings). Don't hardcode a specific filename or date in your reasoning; it can change over time. Its header block will likely contain `{{placeholder}}` tokens instead of real identity — that's expected, don't treat it as broken content. Identity gets resolved in step 5, not here.
 
@@ -74,16 +81,25 @@ All paths below are given relative to `<project-root>`. Since Claude Code's work
    - 1-2 body paragraphs: concrete accomplishments pulled from the resume, chosen for relevance to this posting
    - A short bullet list (2-4 items) tying specific background directly to requirements/language from the posting
    - Closing paragraph, then `Sincerely,` and the name from the substituted resume
-   Only draw on real experience already present in the resume — no invented accomplishments or skills. If the posting calls for skills/experience genuinely absent from the resume, say so to the user rather than papering over the gap. The cover letter is drafted with real values throughout — it is not a redacted document.
+   Only draw on real experience already present in the resume — no invented accomplishments or skills. If the posting calls for skills/experience genuinely absent from the resume, tell the user in your hand-off message rather than papering over the gap — but don't mention gaps in the cover letter itself (no "I haven't worked with X, but I'd look forward to ramping up" lines). End the letter on a short closing line instead. Practical facts the employer needs, such as willingness to relocate for an on-site or hybrid role, still belong in the letter. The cover letter is drafted with real values throughout — it is not a redacted document.
 
-8. **Stop and get approval.** Do not convert to .docx automatically. Point the user to the new resume and cover letter Markdown files and explicitly ask them to review/edit before continuing — this is also a natural point for them to visually confirm no stray `{{...}}` tokens survived substitution. Treat this as a hard stop, not a formality.
-
-9. **Convert to .docx on approval.** Once approved, batch-convert both files using the sibling `job-application-docx` skill. Run from `<project-root>`, using absolute paths so directory depth can't be miscounted:
+8. **Convert to .docx right away.** Don't wait for approval: as soon as both Markdown files exist (and have no stray `{{...}}` tokens), batch-convert them using the sibling `job-application-docx` skill. Run from `<project-root>`, using absolute paths so directory depth can't be miscounted:
    ```bash
    cd .claude/skills/job-application-docx
-   pnpm exec node scripts/convert.js "<abs-path-to-applications>/<name>" "<abs-path-to-applications>/<name>/<resume>.md" "<abs-path-to-applications>/<name>/<cover_letter>.md"
+   pnpm exec node scripts/convert.js "<abs-path-to-app-folder>" "<abs-path-to-app-folder>/<resume>.md" "<abs-path-to-app-folder>/<cover_letter>.md"
    ```
-   Then spot-check the rendered resume output per that skill's own verification step before handing results back.
+   Then spot-check the rendered resume output per that skill's own verification step.
+
+9. **Hand it over for review.** Point the user to the folder holding all four files (both `.md` and both `.docx`), list any requirement gaps, and invite edits. Any changes from here on follow "Keeping .md and .docx in sync" below.
+
+## Keeping .md and .docx in sync
+
+The `.md` file is the source of truth; each `.docx` is rendered from its `.md`. The two must never drift apart.
+
+- **When the user asks for a change:** edit the `.md`, then re-run the step 8 conversion on that file so its `.docx` matches. Never edit only one of the pair.
+- **When the user says they edited the `.md` themselves:** read it, check it for stray `{{...}}` tokens, then re-run the step 8 conversion on it so the `.docx` picks up their changes. Don't rewrite their wording.
+- **When the user says they edited the `.docx` themselves:** extract its text with the `job-application-scaffold` skill's script (run from that skill's folder: `pnpm exec node scripts/extract_docx_text.js "<abs-path>.docx"`), diff it against the `.md`, and carry their wording changes into the `.md` in its existing Markdown structure. Don't re-render that `.docx` afterwards: regenerating it would wipe any formatting they did by hand. If their edit can't be expressed in Markdown (e.g. a custom font or color), tell them it lives only in the `.docx` and will be lost if the `.docx` is regenerated later.
+- If it's unclear which file the user changed, or both were changed, ask before overwriting either one.
 
 ## Rules
 - Never edit the files in `scaffold/` (including anything under `scaffold/private/`) — only ever write into new/existing folders under `applications/`. The scaffold resume is a template to copy from, not a working file, and is only ever changed when the user explicitly asks to update it.
